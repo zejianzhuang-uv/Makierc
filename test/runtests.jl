@@ -354,6 +354,10 @@ current(key) = to_value(Makie.current_default_theme()[key])
             @test current(:Axis, :xminorticks) == IntervalsBetween(5)
             @test Makie.to_color(current(:Legend, :backgroundcolor)) == Makie.RGBAf(1, 1, 1, 0.6)
             @test Makie.MathTeXEngine.get_texfont_family().fonts[:regular] |> basename == "STIXGeneral.ttf"
+
+            # The palette example is the full Makierc.MPL_PALETTE, ready to uncomment.
+            load_with(replace(read(path, String), r"^## (palette = )"m => s"\1"))
+            @test to_value(current(:palette)[:color]) == Makierc.MPL_PALETTE.color
         end
     end
 

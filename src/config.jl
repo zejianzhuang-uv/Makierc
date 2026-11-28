@@ -186,7 +186,8 @@ const CONFIG_TEMPLATE = """
 
 ## Figure: these have no default, so Makie's own value is used
 ## figure_padding = 10   # or [left, right, bottom, top]
-## palette = ["#009AFA", "#F06073", "#3EA44E", "#ED5E93"]
+## The 16 colours of Makierc.MPL_PALETTE; remove the `## ` to use them
+## palette = ["#009AFA", "#F06073", "#3EA44E", "#ED5E93", "#E36F47", "#C371D2", "#AC8E18", "#00AAAE", "#C68225", "#00A98D", "#8E971E", "#00A9CC", "#9B7FE9", "#618DF6", "#DD65B6", "#6C9F33"]
 
 ## Any other Makie attribute, like matplotlib's `axes.linewidth: 2`.
 ## Use a section named after a Makie block or plot type, or a dotted key such as
