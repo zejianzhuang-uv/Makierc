@@ -26,9 +26,22 @@ figures.
 
 ## Tutorial
 
+1. [Make your first figure](#1-make-your-first-figure)
+2. [Save the figure](#2-save-the-figure)
+3. [Change the style](#3-change-the-style)
+4. [Use the optional colours and padding](#4-use-the-optional-colours-and-padding)
+5. [Choose a font](#5-choose-a-font)
+6. [Write math with LaTeX](#6-write-math-with-latex)
+7. [Draw a figure with several panels](#7-draw-a-figure-with-several-panels)
+8. [Save your style in a config file](#8-save-your-style-in-a-config-file)
+9. [Go back to Makie's default style](#9-go-back-to-makies-default-style)
+
+Then see [Common problems](#common-problems) and [All settings](#all-settings).
+
 ### 1. Make your first figure
 
-Load the packages and call `load_makie_config!()` once, before you create any figures:
+`using Makierc` applies the style, so you can plot right away. Calling `load_makie_config!()` at
+the top of a script applies it again; it also shows a reader which style the script uses:
 
 ```julia
 using CairoMakie, Makierc
@@ -43,6 +56,8 @@ lines!(ax, x, cos.(x); label = "cos(x)")
 axislegend(ax)
 fig
 ```
+
+![The first figure: sine and cosine with inward ticks on all four sides and dashed grid lines](docs/images/first_figure.png)
 
 ### 2. Save the figure
 
@@ -78,8 +93,9 @@ axislegend(ax)
 savefig("custom_style.pdf", fig)
 ```
 
-Each call starts again from the defaults. Here the second call resets `lw`, so the line width is
-back to 1.8:
+Each call starts again from the defaults (and from your config file, if you have one, see
+[section 8](#8-save-your-style-in-a-config-file)). Here the second call resets `lw`, so the line
+width is back to 1.8:
 
 ```julia
 load_makie_config!(lw = 2.5)
@@ -180,7 +196,43 @@ example, `\frac` is larger than in matplotlib. In `\sum_{n=0}^{\infty} \int_0^1`
 the integral sits too close to the limit of the sum. To see the two side by side, open
 [`test/latex_font.ipynb`](test/latex_font.ipynb).
 
-### 7. Save your style in a config file
+### 7. Draw a figure with several panels
+
+Put each `Axis` in its own cell of the figure's grid: `fig[1, 1]` is row 1, column 1, and
+`fig[1, 2]` is the cell to its right. Here the left panel shows data with error bars and a model,
+and the right panel shows the residuals:
+
+```julia
+using CairoMakie, Makierc
+
+t = range(0, 4, 200)
+tdata = 0.25:0.5:3.75
+noise = [0.03, -0.02, 0.04, -0.01, 0.02, -0.03, 0.01, -0.02]
+ndata = exp.(-tdata) .+ noise
+nerr = fill(0.04, length(tdata))
+
+fig = Figure(size = (900, 380))
+ax1 = Axis(fig[1, 1]; xlabel = L"t\;[\mathrm{s}]", ylabel = L"N(t)/N_0", title = "Data and model")
+lines!(ax1, t, exp.(-t); label = L"e^{-t}")
+errorbars!(ax1, tdata, ndata, nerr)
+scatter!(ax1, tdata, ndata; label = "data")
+axislegend(ax1)
+
+ax2 = Axis(fig[1, 2]; xlabel = L"t\;[\mathrm{s}]", ylabel = "residual", title = "Residuals")
+hlines!(ax2, 0; color = :gray)
+errorbars!(ax2, tdata, noise, nerr)
+scatter!(ax2, tdata, noise)
+
+savefig("two_panels.pdf", fig)
+```
+
+![Two panels: an exponential decay with data points and error bars, and the residuals](docs/images/two_panels.png)
+
+`size = (900, 380)` is the size of the whole figure. The error bars get the same line width as
+the lines (`lw`). For more layouts, such as shared axes and colorbars, see Makie's
+[layout tutorial](https://docs.makie.org/stable/tutorials/layout-tutorial).
+
+### 8. Save your style in a config file
 
 Like matplotlib's `matplotlibrc`, the file `makierc.toml` keeps your settings, so you do not repeat
 them in every script. Write a template with every setting:
@@ -274,7 +326,7 @@ starts fast, because Makierc is only loaded together with Makie. For this to wor
 installed in your default environment (for example `@v1.13`) or in the project you use; otherwise
 you get a warning.
 
-### 8. Go back to Makie's default style
+### 9. Go back to Makie's default style
 
 ```julia
 set_theme!()
@@ -282,6 +334,24 @@ Makie.MathTeXEngine.set_texfont_family!()  # LaTeX font: set_theme! does not res
 ```
 
 The next `load_makie_config!()` applies your style and your config file again.
+
+## Common problems
+
+**The figure does not have the new style.** A style applies only to figures created after
+`load_makie_config!`. Create the figure again after the call.
+
+**`Warning: Could not find font Times New Roman, using TeX Gyre Heros Makie`.** Times New Roman is
+not installed on this computer, so Makie uses its own font. Install the font, or choose one you
+have: `load_makie_config!(font_regular = "...")`, or `font_regular = "..."` in your config file.
+
+**A warning that starts with `Bad` and names your config file.** A name or a value in
+`makierc.toml` is wrong. The warning names the key, the attribute or the value, and the file. Makierc ignores that line and applies the rest.
+
+**Which config file is used?** `Makierc.config_path()` gives the path of the file Makierc reads, or
+`nothing` when it finds none.
+
+**`MethodError` from `load_makie_config!`.** A keyword is misspelled. The list of keywords is in
+[All settings](#all-settings).
 
 ## All settings
 

@@ -18,9 +18,21 @@ Makierc 只负责设置样式。绘制和保存图形还需要一个 Makie 后�
 
 ## 教程
 
+1. [画第一张图](#1-画第一张图)
+2. [保存图形](#2-保存图形)
+3. [修改样式](#3-修改样式)
+4. [使用可选的颜色和边距](#4-使用可选的颜色和边距)
+5. [选择字体](#5-选择字体)
+6. [用 LaTeX 写数学公式](#6-用-latex-写数学公式)
+7. [画多个子图](#7-画多个子图)
+8. [把样式保存在配置文件中](#8-把样式保存在配置文件中)
+9. [恢复 Makie 的默认样式](#9-恢复-makie-的默认样式)
+
+之后可以看[常见问题](#常见问题)和[所有设置](#所有设置)。
+
 ### 1. 画第一张图
 
-加载这些包，并在创建任何图形之前调用一次 `load_makie_config!()`：
+`using Makierc` 就会应用样式，所以可以直接画图。在脚本开头调用 `load_makie_config!()` 会再应用一次，也能让读脚本的人知道它用的是哪种样式：
 
 ```julia
 using CairoMakie, Makierc
@@ -35,6 +47,8 @@ lines!(ax, x, cos.(x); label = "cos(x)")
 axislegend(ax)
 fig
 ```
+
+![第一张图：正弦和余弦曲线，四边刻度朝内，虚线网格](docs/images/first_figure.png)
 
 ### 2. 保存图形
 
@@ -69,7 +83,7 @@ axislegend(ax)
 savefig("custom_style.pdf", fig)
 ```
 
-每次调用都会从默认值重新开始。在下面的例子中，第二次调用会重置 `lw`，所以线宽回到 1.8：
+每次调用都会从默认值重新开始（如果你有配置文件，也会重新读取它，见[第 8 节](#8-把样式保存在配置文件中)）。在下面的例子中，第二次调用会重置 `lw`，所以线宽回到 1.8：
 
 ```julia
 load_makie_config!(lw = 2.5)
@@ -160,7 +174,39 @@ load_makie_config!(font_latex = family)
 
 字体与 matplotlib 一致，但排版由 Makie 完成，所以图形不会完全相同。例如，`\frac` 比 matplotlib 中的大；在 `\sum_{n=0}^{\infty} \int_0^1` 中，积分的下限离求和的下限太近。要并排对比，请打开 [`test/latex_font.ipynb`](test/latex_font.ipynb)。
 
-### 7. 把样式保存在配置文件中
+### 7. 画多个子图
+
+把每个 `Axis` 放进图形网格的一个格子里：`fig[1, 1]` 是第 1 行第 1 列，`fig[1, 2]` 是它右边的格子。下面的例子中，左图画带误差棒的数据和模型，右图画残差：
+
+```julia
+using CairoMakie, Makierc
+
+t = range(0, 4, 200)
+tdata = 0.25:0.5:3.75
+noise = [0.03, -0.02, 0.04, -0.01, 0.02, -0.03, 0.01, -0.02]
+ndata = exp.(-tdata) .+ noise
+nerr = fill(0.04, length(tdata))
+
+fig = Figure(size = (900, 380))
+ax1 = Axis(fig[1, 1]; xlabel = L"t\;[\mathrm{s}]", ylabel = L"N(t)/N_0", title = "Data and model")
+lines!(ax1, t, exp.(-t); label = L"e^{-t}")
+errorbars!(ax1, tdata, ndata, nerr)
+scatter!(ax1, tdata, ndata; label = "data")
+axislegend(ax1)
+
+ax2 = Axis(fig[1, 2]; xlabel = L"t\;[\mathrm{s}]", ylabel = "residual", title = "Residuals")
+hlines!(ax2, 0; color = :gray)
+errorbars!(ax2, tdata, noise, nerr)
+scatter!(ax2, tdata, noise)
+
+savefig("two_panels.pdf", fig)
+```
+
+![两个子图：带误差棒的指数衰减数据和模型，以及残差](docs/images/two_panels.png)
+
+`size = (900, 380)` 是整张图的大小。误差棒的线宽和曲线相同（`lw`）。共享坐标轴、颜色条等更多布局，见 Makie 的[布局教程](https://docs.makie.org/stable/tutorials/layout-tutorial)。
+
+### 8. 把样式保存在配置文件中
 
 和 matplotlib 的 `matplotlibrc` 一样，文件 `makierc.toml` 可以保存你的设置，这样就不用在每个脚本里重复写。先生成一个列出全部设置的模板：
 
@@ -240,7 +286,7 @@ end)
 
 这样 `using CairoMakie`（或 GLMakie）时也会加载 Makierc，并应用你的配置文件。Julia 的启动速度不受影响，因为 Makierc 只会和 Makie 一起加载。要让它生效，Makierc 必须安装在默认环境（例如 `@v1.13`）或你正在使用的项目中，否则会显示警告。
 
-### 8. 恢复 Makie 的默认样式
+### 9. 恢复 Makie 的默认样式
 
 ```julia
 set_theme!()
@@ -248,6 +294,18 @@ Makie.MathTeXEngine.set_texfont_family!()  # LaTeX 字体：set_theme! 不会重
 ```
 
 下次调用 `load_makie_config!()` 时，会重新应用你的样式和配置文件。
+
+## 常见问题
+
+**图没有用上新样式。** 样式只对调用 `load_makie_config!` 之后创建的图形生效。调用之后重新创建图形即可。
+
+**`Warning: Could not find font Times New Roman, using TeX Gyre Heros Makie`。** 这台电脑没有安装 Times New Roman，所以 Makie 改用了自带的字体。安装这个字体，或者换一个已安装的字体：`load_makie_config!(font_regular = "...")`，或者在配置文件里写 `font_regular = "..."`。
+
+**出现以 `Bad` 开头、写着你的配置文件路径的警告。** `makierc.toml` 里有一项的名称或值写错了。警告会写明是哪个键、属性或值，以及哪个文件。Makierc 会忽略这一行，照常应用其余设置。
+
+**用的是哪个配置文件？** `Makierc.config_path()` 返回 Makierc 读取的文件路径；没有找到时返回 `nothing`。
+
+**`load_makie_config!` 报 `MethodError`。** 关键字拼错了。关键字列表见[所有设置](#所有设置)。
 
 ## 所有设置
 
