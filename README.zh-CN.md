@@ -160,12 +160,94 @@ load_makie_config!(font_latex = family)
 
 字体与 matplotlib 一致，但排版由 Makie 完成，所以图形不会完全相同。例如，`\frac` 比 matplotlib 中的大；在 `\sum_{n=0}^{\infty} \int_0^1` 中，积分的下限离求和的下限太近。要并排对比，请打开 [`test/latex_font.ipynb`](test/latex_font.ipynb)。
 
-### 7. 恢复 Makie 的默认样式
+### 7. 把样式保存在配置文件中
+
+和 matplotlib 的 `matplotlibrc` 一样，文件 `makierc.toml` 可以保存你的设置，这样就不用在每个脚本里重复写。先生成一个列出全部设置的模板：
+
+```julia
+using Makierc
+Makierc.create_config()   # macOS 上写入 ~/.makierc/makierc.toml，Linux 上写入 ~/.config/makierc/makierc.toml
+```
+
+打开这个文件，把想修改的设置前面的 `# ` 删掉：
+
+```toml
+fontsize = 18
+grid = false
+font_latex = "NewComputerModern"
+```
+
+`using Makierc` 会应用这个文件，每次调用 `load_makie_config!()` 也会重新读取它。所以修改文件之后，调用一次 `load_makie_config!()` 就能看到变化。关键字参数仍然优先于配置文件：`load_makie_config!(fontsize = 12)` 使用 12，其余设置取自配置文件。
+
+**Makierc 在哪里找配置文件。** 和 matplotlib 一样，Makierc 使用找到的第一个 `makierc.toml`：
+
+| 顺序 | 位置 | matplotlib |
+|---|---|---|
+| 1 | 当前目录，所以每个项目可以有自己的样式 | `./matplotlibrc` |
+| 2 | `$MAKIERC`：一个文件，或包含 `makierc.toml` 的目录 | `$MATPLOTLIBRC` |
+| 3 | 配置目录：如果设置了 `$MAKIERC_CONFIGDIR` 就用它；否则 macOS 上是 `~/.makierc`，Linux 上是 `$XDG_CONFIG_HOME/makierc` 或 `~/.config/makierc` | `$MPLCONFIGDIR`、`~/.matplotlib`、`~/.config/matplotlib` |
+| 4 | 都没找到：使用内置样式 | 内置的 `matplotlibrc` |
+
+**TOML 中的写法。** 大多数设置的写法和关键字参数相同。下面这些写法不同：
+
+| 设置 | 在配置文件中的写法 | 示例 |
+|---|---|---|
+| `xgridstyle`、`ygridstyle` | 虚线模式或名称 | `[0, 3.7, 5.3]`、`"dot"` |
+| `xminorticks`、`yminorticks` | 两个主刻度之间的间隔数 | `5` |
+| `legend_backgroundcolor`、`legend_framecolor` | 颜色，或 `[颜色, 透明度]` | `["white", 0.6]` |
+| `figure_padding` | 一个数，或 `[左, 右, 下, 上]` | `10` |
+| `palette` | 颜色列表 | `["#009AFA", "#F06073"]` |
+| `font_latex` | 只能写字体名称 | `"STIX"` |
+
+**其他任意 Makie 属性。** matplotlib 写成 `axes.linewidth: 2` 的地方，这里写一个以 Makie 组件或绘图类型命名的分节，或者用带点的键：
+
+```toml
+size = [600, 450]          # Makie 顶层主题属性
+
+[Axis]
+spinewidth = 2
+
+[Legend]
+framevisible = false
+
+[Lines]
+linestyle = ":dash"        # Julia 符号 :dash
+```
+
+一行写 `Axis.spinewidth = 2` 和 `[Axis]` 分节的效果相同。TOML 没有 Julia 的符号类型，所以符号要写成以冒号开头的字符串：`":dash"` 就是 `:dash`。其他字符串，例如颜色（`"red"`）和字体名称，仍然是字符串。数组会变成元组，所以 `[600, 450]` 就是 `(600, 450)`。分节在 Makierc 设置之后应用，所以分节优先。
+
+**写错时。** 和 matplotlib 一样，键名、属性名或分节名拼错，或者值的类型不对，都会显示一条警告，写明是哪一项、哪个文件。Makierc 会跳过这一项，照常应用其余设置。
+
+**不需要 `startup.jl`。** 把 Makierc 和 Makie 一起加载，它就会应用你的配置文件：
+
+```julia
+using CairoMakie, Makierc
+```
+
+**可选：自动加载 Makierc。** 如果希望只写 `using CairoMakie` 也能应用样式，可以把下面几行加到 `~/.julia/config/startup.jl`。不用 `startup.jl` 的话，跳过这一步即可：
+
+```julia
+# Makierc: apply your plot style whenever Makie is loaded (CairoMakie, GLMakie, ...)
+push!(Base.package_callbacks, function (pkg)
+    pkg.name == "Makie" || return
+    try
+        @eval Main using Makierc
+    catch err
+        @warn "Makierc could not be loaded" exception = err
+    end
+end)
+```
+
+这样 `using CairoMakie`（或 GLMakie）时也会加载 Makierc，并应用你的配置文件。Julia 的启动速度不受影响，因为 Makierc 只会和 Makie 一起加载。要让它生效，Makierc 必须安装在默认环境（例如 `@v1.13`）或你正在使用的项目中，否则会显示警告。
+
+### 8. 恢复 Makie 的默认样式
 
 ```julia
 set_theme!()
 Makie.MathTeXEngine.set_texfont_family!()  # LaTeX 字体：set_theme! 不会重置它
 ```
+
+下次调用 `load_makie_config!()` 时，会重新应用你的样式和配置文件。
 
 ## 所有设置
 

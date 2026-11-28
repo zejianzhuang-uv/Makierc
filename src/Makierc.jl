@@ -1,6 +1,7 @@
 module Makierc
 
 using Makie
+using TOML
 
 export load_makie_config!, savefig
 
@@ -77,8 +78,18 @@ Apply the Makierc plot style as the current Makie theme. Call it before you crea
 the style applies only to figures created after the call.
 
 Every keyword has a default, so `load_makie_config!()` gives the standard style. Each call starts
-again from the defaults: overrides from an earlier call are not remembered. A misspelled keyword
-raises a `MethodError`.
+again from the defaults and the config file: overrides from an earlier call are not remembered. A
+misspelled keyword raises a `MethodError`.
+
+# Config file
+
+Like matplotlib's `matplotlibrc`, a TOML file `makierc.toml` can change the defaults. Makierc uses
+the first one it finds: in the current directory, then `\$MAKIERC` (a file, or a directory that
+holds `makierc.toml`), then the config directory (`~/.makierc` on macOS, `~/.config/makierc` on
+Linux, see `Makierc.config_dir()`). `using Makierc` applies it, and so does each call of
+`load_makie_config!`. Keywords passed to `load_makie_config!` win over the file's settings.
+Sections such as `[Axis]` set any other Makie attribute. Run `Makierc.create_config()` to write a
+template with every setting.
 
 # Examples
 
@@ -153,7 +164,15 @@ Makie keeps this font in a global setting, so `set_theme!()` does not reset it. 
 | `figure_padding` | `nothing` | Padding around the figure; `nothing` keeps Makie's default |
 | `palette` | `nothing` | Colours; `nothing` keeps Makie's default, or use `Makierc.MPL_PALETTE` |
 """
-function load_makie_config!(;
+function load_makie_config!(; kwargs...)
+    settings, theme = read_config()
+    apply_style!(; merge(settings, NamedTuple(kwargs))...)
+    isempty(theme) || update_theme!(; theme...)
+    return nothing
+end
+
+# The style itself; `load_makie_config!` adds the config file on top of these defaults.
+function apply_style!(;
     # Lines
     lw = 1.8,
     # Font
@@ -237,6 +256,16 @@ function load_makie_config!(;
     isnothing(palette) || (theme[:palette] = palette)
     Makie.MathTeXEngine.set_texfont_family!(latex_font_family(font_latex))
     return set_theme!(theme)
+end
+
+include("config.jl")
+
+function __init__()
+    try
+        load_makie_config!()
+    catch err
+        @warn "Makierc could not apply its style" exception = err
+    end
 end
 
 end # module Makierc

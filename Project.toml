@@ -5,6 +5,7 @@ authors = ["zejianzhuang-uv <zejian.zhuang@uv.es>"]
 
 [deps]
 Makie = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
+TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 
 [compat]
 Makie = "0.24.15"

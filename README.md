@@ -180,12 +180,108 @@ example, `\frac` is larger than in matplotlib. In `\sum_{n=0}^{\infty} \int_0^1`
 the integral sits too close to the limit of the sum. To see the two side by side, open
 [`test/latex_font.ipynb`](test/latex_font.ipynb).
 
-### 7. Go back to Makie's default style
+### 7. Save your style in a config file
+
+Like matplotlib's `matplotlibrc`, the file `makierc.toml` keeps your settings, so you do not repeat
+them in every script. Write a template with every setting:
+
+```julia
+using Makierc
+Makierc.create_config()   # ~/.makierc/makierc.toml on macOS, ~/.config/makierc/makierc.toml on Linux
+```
+
+Open the file and remove the `# ` in front of each setting you want to change:
+
+```toml
+fontsize = 18
+grid = false
+font_latex = "NewComputerModern"
+```
+
+`using Makierc` applies the file, and each `load_makie_config!()` reads it again, so after you edit
+the file, call `load_makie_config!()` to see the change. Keywords still win over the file:
+`load_makie_config!(fontsize = 12)` uses 12 and takes everything else from the file.
+
+**Where Makierc looks.** As matplotlib does, Makierc uses the first `makierc.toml` it finds:
+
+| Order | Place | matplotlib |
+|---|---|---|
+| 1 | the current directory, so each project can have its own style | `./matplotlibrc` |
+| 2 | `$MAKIERC`: a file, or a directory that holds `makierc.toml` | `$MATPLOTLIBRC` |
+| 3 | the config directory: `$MAKIERC_CONFIGDIR` if set, otherwise `~/.makierc` on macOS and `$XDG_CONFIG_HOME/makierc` or `~/.config/makierc` on Linux | `$MPLCONFIGDIR`, `~/.matplotlib`, `~/.config/matplotlib` |
+| 4 | none found: the built-in style | built-in `matplotlibrc` |
+
+**Settings in TOML.** Most values look the same as the keywords. These ones are written
+differently:
+
+| Setting | In the config file | Example |
+|---|---|---|
+| `xgridstyle`, `ygridstyle` | dash pattern, or a name | `[0, 3.7, 5.3]`, `"dot"` |
+| `xminorticks`, `yminorticks` | number of intervals between major ticks | `5` |
+| `legend_backgroundcolor`, `legend_framecolor` | colour, or `[colour, alpha]` | `["white", 0.6]` |
+| `figure_padding` | one number, or `[left, right, bottom, top]` | `10` |
+| `palette` | list of colours | `["#009AFA", "#F06073"]` |
+| `font_latex` | a font name only | `"STIX"` |
+
+**Any other Makie attribute.** Where matplotlib writes `axes.linewidth: 2`, write a section named
+after a Makie block or plot type, or a dotted key:
+
+```toml
+size = [600, 450]          # a top-level Makie theme entry
+
+[Axis]
+spinewidth = 2
+
+[Legend]
+framevisible = false
+
+[Lines]
+linestyle = ":dash"        # a Julia symbol, :dash
+```
+
+`Axis.spinewidth = 2` on one line means the same as the `[Axis]` section. TOML has no Julia
+symbols, so write a symbol as a string that starts with a colon: `":dash"` is `:dash`. Other
+strings, such as colours (`"red"`) and font names, stay strings. Arrays become tuples, so
+`[600, 450]` is `(600, 450)`. Sections are applied after the Makierc settings, so they win.
+
+**Mistakes.** As in matplotlib, a misspelled key, attribute or section, or a value of the wrong
+type, gives a warning that names it and the file. Makierc skips it and applies the rest.
+
+**You do not need a `startup.jl`.** Load Makierc together with Makie, and it applies your config
+file:
+
+```julia
+using CairoMakie, Makierc
+```
+
+**Optional: load Makierc by itself.** If you want `using CairoMakie` alone to apply your style, add
+these lines to `~/.julia/config/startup.jl`. Skip this if you do not use a `startup.jl`:
+
+```julia
+# Makierc: apply your plot style whenever Makie is loaded (CairoMakie, GLMakie, ...)
+push!(Base.package_callbacks, function (pkg)
+    pkg.name == "Makie" || return
+    try
+        @eval Main using Makierc
+    catch err
+        @warn "Makierc could not be loaded" exception = err
+    end
+end)
+```
+
+Now `using CairoMakie` (or GLMakie) also loads Makierc, which applies your config file. Julia still
+starts fast, because Makierc is only loaded together with Makie. For this to work, Makierc must be
+installed in your default environment (for example `@v1.13`) or in the project you use; otherwise
+you get a warning.
+
+### 8. Go back to Makie's default style
 
 ```julia
 set_theme!()
 Makie.MathTeXEngine.set_texfont_family!()  # LaTeX font: set_theme! does not reset it
 ```
+
+The next `load_makie_config!()` applies your style and your config file again.
 
 ## All settings
 
